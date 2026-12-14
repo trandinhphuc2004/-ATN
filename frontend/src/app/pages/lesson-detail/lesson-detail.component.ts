@@ -41,6 +41,41 @@ import { VideoSuggestionsComponent } from '../../shared/video-suggestions/video-
             </div>
           </div>
 
+          <!-- Trang thai kiem duyet: chi hien voi giao vien / quan tri vien / kiem duyet vien
+               (hoc sinh chi mo duoc bai da duyet) -->
+          @if (showStatus) {
+            @switch (lesson.status) {
+              @case ('PENDING') {
+                <div class="review-banner pending">
+                  <mat-icon>hourglass_top</mat-icon>
+                  <span>{{ 'LESSONS.BANNER_PENDING' | translate }}</span>
+                  @if (canReview) {
+                    <a routerLink="/lesson-review" class="banner-link">{{ 'LESSONS.GO_REVIEW' | translate }}</a>
+                  }
+                </div>
+              }
+              @case ('REJECTED') {
+                <div class="review-banner rejected">
+                  <mat-icon>block</mat-icon>
+                  <div>
+                    <span>{{ 'LESSONS.BANNER_REJECTED' | translate }}</span>
+                    @if (lesson.reviewNote) {
+                      <p class="banner-note"><strong>{{ 'LESSONS.REJECT_REASON' | translate }}:</strong> {{ lesson.reviewNote }}</p>
+                    }
+                  </div>
+                </div>
+              }
+              @default {
+                @if (lesson.reviewedByName) {
+                  <div class="review-banner approved">
+                    <mat-icon>verified</mat-icon>
+                    <span>{{ 'LESSONS.BANNER_APPROVED' | translate:{ name: lesson.reviewedByName } }}</span>
+                  </div>
+                }
+              }
+            }
+          }
+
           <div class="article-divider"></div>
 
           <div class="content-html" [innerHTML]="safeContent"></div>
@@ -110,6 +145,13 @@ import { VideoSuggestionsComponent } from '../../shared/video-suggestions/video-
     .cta-btn:hover { background: #006241; border-color: #006241; }
     .cta-btn:active { transform: scale(0.95); }
     .cta-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    .review-banner { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; padding: 12px 16px; border-radius: 9px; font-size: 14px; font-weight: 600; }
+    .review-banner mat-icon { flex-shrink: 0; font-size: 20px; width: 20px; height: 20px; }
+    .review-banner.pending { background: #faf6ee; color: #a07c3e; }
+    .review-banner.rejected { background: rgba(200,32,20,0.06); color: #c82014; }
+    .review-banner.approved { background: #d4e9e2; color: #006241; }
+    .banner-link { margin-left: auto; color: #00754A; white-space: nowrap; }
+    .banner-note { margin: 6px 0 0; font-weight: 400; color: rgba(0,0,0,0.80); white-space: pre-line; }
     .loading-state { display: flex; justify-content: center; padding: 80px 0; }
     .load-error { display: flex; align-items: center; gap: 8px; margin-top: 24px; padding: 14px 16px; border-radius: 9px; background: rgba(200,32,20,0.06); color: #c82014; font-size: 14px; }
     @media (max-width: 640px) { .lesson-article { padding: 24px 18px; } .molecule-cta { flex-direction: column; text-align: center; } }
@@ -129,6 +171,21 @@ export class LessonDetailComponent implements OnInit, OnDestroy {
     private progressService: ProgressService,
     private authService: AuthService
   ) {}
+
+  /** Hoc sinh chi mo duoc bai da duyet nen khong can thay trang thai kiem duyet. */
+  get showStatus(): boolean {
+    const role = this.authService.getCurrentUser()?.role;
+    return !!role && role !== 'STUDENT';
+  }
+
+  private get isChecker(): boolean {
+    return this.authService.getCurrentUser()?.role === 'CHECKER';
+  }
+
+  get canReview(): boolean {
+    const role = this.authService.getCurrentUser()?.role;
+    return role === 'CHECKER' || role === 'ADMIN';
+  }
 
   ngOnInit(): void {
     this.startTime = new Date();
@@ -150,7 +207,7 @@ export class LessonDetailComponent implements OnInit, OnDestroy {
   /** Danh dau bai hoc da hoan thanh, chi gui mot lan cho moi lan vao trang. */
   private markCompleted(): void {
     if (this.completionSent || !this.lesson) return;
-    if (!this.authService.isLoggedIn()) return;
+    if (!this.authService.isLoggedIn() || this.isChecker) return;
     this.completionSent = true;
     this.progressService.markLessonCompleted(this.lesson.id).subscribe({
       error: (err) => console.warn('Could not mark lesson as completed:', err)
@@ -159,7 +216,8 @@ export class LessonDetailComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     // Chỉ ghi nhận nếu user đã đăng nhập và bài học đã load xong
-    if (!this.authService.isLoggedIn() || !this.lesson) return;
+    // Kiem duyet vien chi xem de duyet, khong tinh la thoi gian hoc
+    if (!this.authService.isLoggedIn() || !this.lesson || this.isChecker) return;
 
     const endTime = new Date();
     const durationMs = endTime.getTime() - this.startTime.getTime();

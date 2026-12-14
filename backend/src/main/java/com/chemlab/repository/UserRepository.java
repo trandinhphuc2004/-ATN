@@ -17,9 +17,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     int countByClassRoom_Id(Long classId);
 
+    // name / email: truyen chuoi rong (khong phai null) khi khong loc. PostgreSQL khong suy ra duoc
+    // kieu cua tham so null trong LOWER(...) (loi "function lower(bytea) does not exist").
     @Query("SELECT u FROM User u WHERE " +
-           "(:name IS NULL OR LOWER(u.name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " +
-           "(:email IS NULL OR LOWER(u.email) LIKE LOWER(CONCAT('%', :email, '%'))) AND " +
+           "LOWER(u.name) LIKE LOWER(CONCAT('%', :name, '%')) AND " +
+           "LOWER(u.email) LIKE LOWER(CONCAT('%', :email, '%')) AND " +
            "(:role IS NULL OR u.role = :role) AND " +
            "(:classId IS NULL OR u.classRoom.id = :classId)")
     List<User> searchUsers(@Param("name") String name,

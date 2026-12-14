@@ -365,7 +365,13 @@ export class AdminClassesComponent implements OnInit {
       case 'teachers':
         return this.teachers.map(t => ({ id: t.id, label: t.name, sub: t.email }));
       case 'lessons':
-        return this.lessons.map(l => ({ id: l.id, label: l.title, sub: `${l.topic} · ${l.difficulty}` }));
+        // Chi gan moi duoc bai hoc da duyet: danh dau bai chua duyet / bi tu choi (backend tu choi khi luu)
+        return this.lessons.map(l => ({
+          id: l.id, label: l.title, sub: `${l.topic} · ${l.difficulty}`,
+          note: l.status && l.status !== 'APPROVED'
+            ? this.translate.instant('LESSONS.STATUS_' + l.status)
+            : undefined
+        }));
       case 'exams':
         return this.exams.map(e => ({
           id: e.id, label: e.title, sub: `${e.questionCount} · ${e.createdByName}`,

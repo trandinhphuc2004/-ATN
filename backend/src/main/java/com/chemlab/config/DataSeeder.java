@@ -16,12 +16,13 @@ public class DataSeeder implements CommandLineRunner {
   private final ReactionRepository reactionRepository;
   private final ClassRoomRepository classRoomRepository;
   private final ExamRepository examRepository;
+  private final ClassScheduleRepository classScheduleRepository;
   private final PasswordEncoder passwordEncoder;
 
   public DataSeeder(MoleculeRepository moleculeRepository, LessonRepository lessonRepository,
       QuestionRepository questionRepository, UserRepository userRepository,
       ReactionRepository reactionRepository, ClassRoomRepository classRoomRepository,
-      ExamRepository examRepository,
+      ExamRepository examRepository, ClassScheduleRepository classScheduleRepository,
       PasswordEncoder passwordEncoder) {
     this.moleculeRepository = moleculeRepository;
     this.lessonRepository = lessonRepository;
@@ -30,13 +31,18 @@ public class DataSeeder implements CommandLineRunner {
     this.reactionRepository = reactionRepository;
     this.classRoomRepository = classRoomRepository;
     this.examRepository = examRepository;
+    this.classScheduleRepository = classScheduleRepository;
     this.passwordEncoder = passwordEncoder;
   }
 
   @Override
   public void run(String... args) {
-    if (moleculeRepository.count() > 0)
+    if (moleculeRepository.count() > 0) {
+      // CSDL da co du lieu (vd. MySQL dung tu truoc khi co vai tro CHECKER):
+      // chi bo sung tai khoan kiem duyet vien mau neu chua co.
+      ensureCheckerAccount();
       return;
+    }
 
     // Seed demo user
     User admin = User.builder()
@@ -79,6 +85,9 @@ public class DataSeeder implements CommandLineRunner {
         .role(User.Role.TEACHER)
         .build();
     userRepository.save(teacher2);
+
+    // Kiem duyet vien: duyet / tu choi bai hoc do giao vien soan, khong tao / sua bai hoc
+    User checker = ensureCheckerAccount();
 
     // Seed Molecules
     Molecule h2o = moleculeRepository.save(Molecule.builder()
@@ -199,8 +208,15 @@ public class DataSeeder implements CommandLineRunner {
             """)
         .build());
 
-    // Seed Lessons - noi dung tieng Viet, bam sat chuong trinh Hoa hoc THPT
+    // Seed Lessons - noi dung tieng Viet, bam sat chuong trinh Hoa hoc THPT.
+    // Bai hoc mau coi nhu giao vien da soan va kiem duyet vien da duyet (APPROVED).
+    java.time.LocalDateTime seedTime = java.time.LocalDateTime.now();
     lessonRepository.save(Lesson.builder()
+        .status(Lesson.Status.APPROVED)
+        .createdBy(teacher)
+        .submittedAt(seedTime)
+        .reviewedBy(checker)
+        .reviewedAt(seedTime)
         .title("Cấu trúc phân tử nước (H₂O)")
         .topic("Hình học phân tử")
         .difficulty("EASY")
@@ -253,6 +269,11 @@ public class DataSeeder implements CommandLineRunner {
         .build());
 
     lessonRepository.save(Lesson.builder()
+        .status(Lesson.Status.APPROVED)
+        .createdBy(teacher)
+        .submittedAt(seedTime)
+        .reviewedBy(checker)
+        .reviewedAt(seedTime)
         .title("Cấu trúc phân tử amoniac (NH₃)")
         .topic("Hình học phân tử")
         .difficulty("EASY")
@@ -304,6 +325,11 @@ public class DataSeeder implements CommandLineRunner {
         .build());
 
     lessonRepository.save(Lesson.builder()
+        .status(Lesson.Status.APPROVED)
+        .createdBy(teacher)
+        .submittedAt(seedTime)
+        .reviewedBy(checker)
+        .reviewedAt(seedTime)
         .title("Cấu trúc phân tử metan (CH₄)")
         .topic("Hình học phân tử")
         .difficulty("EASY")
@@ -359,6 +385,11 @@ public class DataSeeder implements CommandLineRunner {
         .build());
 
     lessonRepository.save(Lesson.builder()
+        .status(Lesson.Status.APPROVED)
+        .createdBy(teacher)
+        .submittedAt(seedTime)
+        .reviewedBy(checker)
+        .reviewedAt(seedTime)
         .title("Liên kết hóa học: cộng hóa trị và ion")
         .topic("Liên kết hóa học")
         .difficulty("MEDIUM")
@@ -1085,6 +1116,16 @@ public class DataSeeder implements CommandLineRunner {
     System.out.println("=== Demo data seeded successfully ===");
   }
 
+  /** Tai khoan kiem duyet vien mau checker@chemlab.com / checker123 (tao neu chua co). */
+  private User ensureCheckerAccount() {
+    return userRepository.findByEmail("checker@chemlab.com").orElseGet(() -> userRepository.save(User.builder()
+        .name("Demo checker")
+        .email("checker@chemlab.com")
+        .passwordHash(passwordEncoder.encode("checker123"))
+        .role(User.Role.CHECKER)
+        .build()));
+  }
+
   /**
    * Lop hoc mau: quan tri vien tao lop, gan hoc sinh, giao vien, bai hoc va bai kiem tra.
    * Lop 10A1: bai hoc hinh hoc phan tu + 1 bai kiem tra; lop 11A1: bai hoc lien ket hoa hoc.
@@ -1129,5 +1170,48 @@ public class DataSeeder implements CommandLineRunner {
     userRepository.save(student);
     student2.setClassRoom(class11);
     userRepository.save(student2);
+
+    seedSchedules(class10, class11, teacher, teacher2);
+  }
+
+  /**
+   * Thoi khoa bieu mau hang tuan (cac tiet khong chong gio, bai hoc da duyet va da gan cho lop,
+   * giao vien da duoc phan cong vao lop).
+   */
+  private void seedSchedules(ClassRoom class10, ClassRoom class11, User teacher, User teacher2) {
+    java.util.List<Lesson> lessons10 = lessonRepository.findByClassId(class10.getId());
+    java.util.List<Lesson> lessons11 = lessonRepository.findByClassId(class11.getId());
+    Lesson l10a = lessons10.isEmpty() ? null : lessons10.get(0);
+    Lesson l10b = lessons10.size() > 1 ? lessons10.get(1) : l10a;
+    Lesson l10c = lessons10.size() > 2 ? lessons10.get(2) : l10a;
+    Lesson l11 = lessons11.isEmpty() ? null : lessons11.get(0);
+
+    // Lop 10A1 - giao vien teacher@chemlab.com
+    saveSlot(class10, java.time.DayOfWeek.MONDAY, "07:00", "07:45", "Hóa học – Tiết 1", l10a, teacher, "P.201", null);
+    saveSlot(class10, java.time.DayOfWeek.MONDAY, "07:50", "08:35", "Hóa học – Tiết 2", l10a, teacher, "P.201", null);
+    saveSlot(class10, java.time.DayOfWeek.WEDNESDAY, "09:00", "09:45", "Hóa học – Tiết 3", l10b, teacher, "P.201", null);
+    saveSlot(class10, java.time.DayOfWeek.FRIDAY, "13:30", "14:15", "Hóa học – Thực hành", l10c, teacher,
+        "Phòng thí nghiệm 1", "Mang áo blouse và kính bảo hộ");
+
+    // Lop 11A1 - giao vien teacher2@chemlab.com
+    saveSlot(class11, java.time.DayOfWeek.TUESDAY, "07:00", "07:45", "Hóa học – Tiết 1", l11, teacher2, "P.305", null);
+    saveSlot(class11, java.time.DayOfWeek.THURSDAY, "08:40", "09:25", "Hóa học – Tiết 2", l11, teacher2, "P.305", null);
+    saveSlot(class11, java.time.DayOfWeek.SATURDAY, "07:00", "07:45", "Hóa học – Ôn tập", null, teacher2, "P.305",
+        "Ôn tập chương Liên kết hóa học");
+  }
+
+  private void saveSlot(ClassRoom classRoom, java.time.DayOfWeek day, String start, String end, String title,
+      Lesson lesson, User teacher, String room, String note) {
+    classScheduleRepository.save(ClassSchedule.builder()
+        .classRoom(classRoom)
+        .dayOfWeek(day)
+        .startTime(java.time.LocalTime.parse(start))
+        .endTime(java.time.LocalTime.parse(end))
+        .title(title)
+        .lesson(lesson)
+        .teacher(teacher)
+        .room(room)
+        .note(note)
+        .build());
   }
 }

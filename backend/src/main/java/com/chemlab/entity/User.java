@@ -2,6 +2,8 @@ package com.chemlab.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
 @Entity
@@ -24,8 +26,12 @@ public class User {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    // Luu dang VARCHAR thay vi kieu ENUM rieng cua MySQL (Hibernate 6 mac dinh tao ENUM):
+    // them vai tro moi (vd. CHECKER) khong can sua lai dinh nghia cot. CSDL MySQL cu co cot
+    // ENUM se duoc SchemaMigration doi sang VARCHAR khi khoi dong.
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 20)
     private Role role;
 
     @Column(name = "created_at")
@@ -48,8 +54,12 @@ public class User {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private ClassRoom classRoom;
 
+    /**
+     * CHECKER (kiem duyet vien): chi duyet / tu choi bai hoc do giao vien soan,
+     * khong duoc tao, sua, xoa bai hoc (tach biet nguoi soan va nguoi duyet).
+     */
     public enum Role {
-        STUDENT, TEACHER, ADMIN
+        STUDENT, TEACHER, ADMIN, CHECKER
     }
 
     @PrePersist

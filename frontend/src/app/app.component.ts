@@ -69,26 +69,28 @@ import { ChatComponent } from './pages/chat/chat.component';
             </div>
           </div>
 
-          <!-- 2. KIỂM TRA & ĐÁNH GIÁ (ASSESSMENT) -->
-          <div class="nav-dropdown">
-            <button class="nav-item">
-              <mat-icon>quiz</mat-icon>
-              <span>{{ 'NAV.ASSESSMENT' | translate }}</span>
-              <mat-icon class="dropdown-icon">expand_more</mat-icon>
-            </button>
-            <div class="dropdown-content">
-              <a routerLink="/quiz" routerLinkActive="active" class="dropdown-item">
-                <mat-icon>rule</mat-icon>
-                <span>{{ 'NAV.QUIZ' | translate }}</span>
-              </a>
-              @if (authService.isLoggedIn()) {
-                <a routerLink="/exams" routerLinkActive="active" class="dropdown-item">
-                  <mat-icon>assignment</mat-icon>
-                  <span>{{ 'NAV.EXAMS' | translate }}</span>
+          <!-- 2. KIỂM TRA & ĐÁNH GIÁ (ASSESSMENT) - an voi kiem duyet vien (chi duyet bai hoc) -->
+          @if (role !== 'CHECKER') {
+            <div class="nav-dropdown">
+              <button class="nav-item">
+                <mat-icon>quiz</mat-icon>
+                <span>{{ 'NAV.ASSESSMENT' | translate }}</span>
+                <mat-icon class="dropdown-icon">expand_more</mat-icon>
+              </button>
+              <div class="dropdown-content">
+                <a routerLink="/quiz" routerLinkActive="active" class="dropdown-item">
+                  <mat-icon>rule</mat-icon>
+                  <span>{{ 'NAV.QUIZ' | translate }}</span>
                 </a>
-              }
+                @if (authService.isLoggedIn()) {
+                  <a routerLink="/exams" routerLinkActive="active" class="dropdown-item">
+                    <mat-icon>assignment</mat-icon>
+                    <span>{{ 'NAV.EXAMS' | translate }}</span>
+                  </a>
+                }
+              </div>
             </div>
-          </div>
+          }
 
           @if (authService.isLoggedIn()) {
             <!-- 3. PHÒNG LAB AI (AI TOOLS) -->
@@ -122,20 +124,44 @@ import { ChatComponent } from './pages/chat/chat.component';
                 <mat-icon class="dropdown-icon">expand_more</mat-icon>
               </button>
               <div class="dropdown-content">
-                <a routerLink="/dashboard" routerLinkActive="active" class="dropdown-item">
-                  <mat-icon>insights</mat-icon>
-                  <span>{{ 'NAV.DASHBOARD' | translate }}</span>
-                </a>
-                <a routerLink="/recommendations" routerLinkActive="active" class="dropdown-item">
-                  <mat-icon>lightbulb</mat-icon>
-                  <span>{{ 'NAV.RECOMMEND' | translate }}</span>
-                </a>
+                <!-- Kiem duyet vien khong hoc bai / khong thuoc lop nao: chi giu muc Ho so -->
+                @if (role !== 'CHECKER') {
+                  <a routerLink="/dashboard" routerLinkActive="active" class="dropdown-item">
+                    <mat-icon>insights</mat-icon>
+                    <span>{{ 'NAV.DASHBOARD' | translate }}</span>
+                  </a>
+                  <a routerLink="/recommendations" routerLinkActive="active" class="dropdown-item">
+                    <mat-icon>lightbulb</mat-icon>
+                    <span>{{ 'NAV.RECOMMEND' | translate }}</span>
+                  </a>
+                  <a routerLink="/schedule" routerLinkActive="active" class="dropdown-item">
+                    <mat-icon>calendar_month</mat-icon>
+                    <span>{{ 'NAV.SCHEDULE' | translate }}</span>
+                  </a>
+                }
                 <a routerLink="/profile" routerLinkActive="active" class="dropdown-item">
                   <mat-icon>manage_accounts</mat-icon>
                   <span>{{ 'NAV.MY_PROFILE' | translate }}</span>
                 </a>
               </div>
             </div>
+
+            <!-- KIỂM DUYỆT (CHECKER): duyet / tu choi bai hoc do giao vien soan -->
+            @if (role === 'CHECKER') {
+              <div class="nav-dropdown">
+                <button class="nav-item teacher-nav">
+                  <mat-icon>fact_check</mat-icon>
+                  <span>{{ 'NAV.REVIEW_HUB' | translate }}</span>
+                  <mat-icon class="dropdown-icon">expand_more</mat-icon>
+                </button>
+                <div class="dropdown-content right-align">
+                  <a routerLink="/lesson-review" routerLinkActive="active" class="dropdown-item">
+                    <mat-icon>fact_check</mat-icon>
+                    <span>{{ 'NAV.LESSON_REVIEW' | translate }}</span>
+                  </a>
+                </div>
+              </div>
+            }
 
             <!-- 5. KHÔNG GIAN GIÁO VIÊN (TEACHER HUB) -->
             @if ((authService.currentUser$ | async)?.role === 'TEACHER' || (authService.currentUser$ | async)?.role === 'ADMIN') {
@@ -162,6 +188,10 @@ import { ChatComponent } from './pages/chat/chat.component';
                   </a>
                   @if ((authService.currentUser$ | async)?.role === 'ADMIN') {
                     <div class="dropdown-divider"></div>
+                    <a routerLink="/lesson-review" routerLinkActive="active" class="dropdown-item admin-item">
+                      <mat-icon>fact_check</mat-icon>
+                      <span>{{ 'NAV.LESSON_REVIEW' | translate }}</span>
+                    </a>
                     <a routerLink="/admin/users" routerLinkActive="active" class="dropdown-item admin-item">
                       <mat-icon>manage_accounts</mat-icon>
                       <span>{{ 'NAV.MANAGE_USERS' | translate }}</span>
@@ -829,6 +859,11 @@ import { ChatComponent } from './pages/chat/chat.component';
 })
 export class AppComponent {
   showChat = false;
+
+  /** Vai tro nguoi dang dang nhap (undefined neu chua dang nhap), dung de an / hien muc menu. */
+  get role(): string | undefined {
+    return this.authService.getCurrentUser()?.role;
+  }
   /** Bat sau 150ms de chuyen trang nhanh khong bi nhap nhay thanh tien trinh. */
   navigating = false;
   private navTimer?: ReturnType<typeof setTimeout>;

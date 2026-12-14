@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Lesson, CreateLessonRequest } from '../models/models';
+import { Lesson, CreateLessonRequest, LessonStatus } from '../models/models';
 import { VideoSuggestion } from './video.service';
 import { environment } from '../../environments/environment';
 
@@ -54,6 +54,26 @@ export class LessonService {
 
   delete(id: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/${id}`);
+  }
+
+  // ===== Kiem duyet bai hoc (chi CHECKER va ADMIN) =====
+
+  /** Danh sach bai hoc theo trang thai: PENDING (mac dinh), APPROVED, REJECTED hoac ALL. */
+  getForReview(status: LessonStatus | 'ALL' = 'PENDING'): Observable<Lesson[]> {
+    return this.http.get<Lesson[]>(`${this.apiUrl}/review`, { params: { status } });
+  }
+
+  getReviewCounts(): Observable<Record<LessonStatus, number>> {
+    return this.http.get<Record<LessonStatus, number>>(`${this.apiUrl}/review/counts`);
+  }
+
+  approve(id: number): Observable<Lesson> {
+    return this.http.put<Lesson>(`${this.apiUrl}/${id}/approve`, {});
+  }
+
+  /** Tu choi bai hoc, ly do la bat buoc. */
+  reject(id: number, note: string): Observable<Lesson> {
+    return this.http.put<Lesson>(`${this.apiUrl}/${id}/reject`, { note });
   }
 
   /**

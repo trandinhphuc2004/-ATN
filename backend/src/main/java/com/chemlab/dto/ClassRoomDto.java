@@ -51,9 +51,11 @@ public class ClassRoomDto {
         private String title;
         private String topic;
         private String difficulty;
+        private String status; // PENDING / APPROVED / REJECTED
 
         public static LessonItem of(Lesson l) {
-            return new LessonItem(l.getId(), l.getTitle(), l.getTopic(), l.getDifficulty());
+            return new LessonItem(l.getId(), l.getTitle(), l.getTopic(), l.getDifficulty(),
+                    l.getStatus().name());
         }
     }
 

@@ -57,7 +57,12 @@ public class SecurityConfig {
                 .requestMatchers("/api/exam-ai/**").hasAnyRole("ADMIN", "TEACHER")
                 // Admin/Teacher: sinh bai hoc bang AI (cung quyen voi tao bai hoc thong thuong)
                 .requestMatchers(HttpMethod.POST, "/api/ai/generate-lesson").hasAnyRole("ADMIN", "TEACHER")
-                // Admin/Teacher: lesson CRUD
+                // Checker/Admin: kiem duyet bai hoc (danh sach theo trang thai, duyet, tu choi).
+                // Dat TRUOC quy tac PUT /api/lessons/** ben duoi vi quy tac khop dau tien duoc ap dung.
+                .requestMatchers(HttpMethod.GET, "/api/lessons/review", "/api/lessons/review/**").hasAnyRole("ADMIN", "CHECKER")
+                .requestMatchers(HttpMethod.PUT, "/api/lessons/*/approve", "/api/lessons/*/reject").hasAnyRole("ADMIN", "CHECKER")
+                // Admin/Teacher: lesson CRUD. CHECKER KHONG duoc tao / sua / xoa bai hoc (tach biet
+                // nguoi soan va nguoi duyet); bai tao moi / vua sua chuyen ve trang thai cho duyet.
                 .requestMatchers(HttpMethod.POST, "/api/lessons/**").hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.PUT, "/api/lessons/**").hasAnyRole("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.DELETE, "/api/lessons/**").hasAnyRole("ADMIN", "TEACHER")
@@ -65,8 +70,16 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/quiz/questions").hasAnyRole("ADMIN", "TEACHER")
                 // Admin-only: quiz question delete
                 .requestMatchers(HttpMethod.DELETE, "/api/quiz/questions/**").hasRole("ADMIN")
+                // Thoi khoa bieu: xem (GET) cho ADMIN / TEACHER / STUDENT; them / sua / xoa chi ADMIN / TEACHER.
+                // Kiem tra theo lop (giao vien duoc phan cong, hoc sinh cua lop) nam trong ClassAccessService.
+                .requestMatchers(HttpMethod.GET, "/api/classes/*/schedule", "/api/classes/*/schedule/**", "/api/schedule/**")
+                    .hasAnyRole("ADMIN", "TEACHER", "STUDENT")
+                .requestMatchers("/api/classes/*/schedule", "/api/classes/*/schedule/**").hasAnyRole("ADMIN", "TEACHER")
                 // H2 console (dev)
                 .requestMatchers("/h2-console/**").permitAll()
+                // Giao dien Angular (khi deploy chung 1 service, vd. Render): moi duong dan KHONG thuoc
+                // /api/ la file tinh hoac route cua Angular -> cong khai. Moi API van di qua cac quy tac tren.
+                .requestMatchers(request -> !request.getRequestURI().startsWith("/api/")).permitAll()
                 // All other requests require authentication
                 .anyRequest().authenticated()
             )

@@ -32,6 +32,7 @@ import { User, CreateUserRequest, UpdateUserRequest, ClassRoom } from '../../mod
           <option value="STUDENT">{{ 'COMMON.STUDENT' | translate }}</option>
           <option value="TEACHER">{{ 'COMMON.TEACHER' | translate }}</option>
           <option value="ADMIN">{{ 'COMMON.ADMIN' | translate }}</option>
+          <option value="CHECKER">{{ 'COMMON.CHECKER' | translate }}</option>
         </select>
         <select class="role-select" [(ngModel)]="filterClassId" (change)="applyFilter()">
           <option [ngValue]="null">{{ 'ADMIN_USERS.ALL_CLASSES' | translate }}</option>
@@ -123,6 +124,7 @@ import { User, CreateUserRequest, UpdateUserRequest, ClassRoom } from '../../mod
                 <option value="STUDENT">{{ 'COMMON.STUDENT' | translate }}</option>
                 <option value="TEACHER">{{ 'COMMON.TEACHER' | translate }}</option>
                 <option value="ADMIN">{{ 'COMMON.ADMIN' | translate }}</option>
+                <option value="CHECKER">{{ 'COMMON.CHECKER' | translate }}</option>
               </select>
             </div>
             @if (form.role === 'STUDENT') {
@@ -137,6 +139,8 @@ import { User, CreateUserRequest, UpdateUserRequest, ClassRoom } from '../../mod
               </div>
             } @else if (form.role === 'TEACHER') {
               <p class="form-hint">{{ 'ADMIN_USERS.TEACHER_CLASS_HINT' | translate }}</p>
+            } @else if (form.role === 'CHECKER') {
+              <p class="form-hint">{{ 'ADMIN_USERS.CHECKER_HINT' | translate }}</p>
             }
             @if (errorMsg) {
               <div class="error-msg">{{ errorMsg }}</div>
@@ -195,6 +199,7 @@ import { User, CreateUserRequest, UpdateUserRequest, ClassRoom } from '../../mod
     .role-student { background: #d4e9e2; color: #006241; }
     .role-teacher { background: #d4e9e2; color: #006241; }
     .role-admin { background: #faf6ee; color: #a07c3e; }
+    .role-checker { background: #e8eaf6; color: #3949ab; }
     .class-badge { padding: 3px 10px; border-radius: 50px; font-size: 12px; font-weight: 700; background: #f2f0eb; color: #1E3932; }
     .no-class { font-size: 12px; color: rgba(0,0,0,0.40); }
     .form-hint { font-size: 12px; color: rgba(0,0,0,0.58); margin: -6px 0 12px; }

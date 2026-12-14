@@ -2,14 +2,19 @@ package com.chemlab.service;
 
 import com.chemlab.dto.*;
 import com.chemlab.entity.ClassRoom;
+import com.chemlab.entity.ClassSchedule;
+import com.chemlab.entity.Lesson;
 import com.chemlab.entity.User;
 import com.chemlab.repository.ClassRoomRepository;
+import com.chemlab.repository.ClassScheduleRepository;
+import com.chemlab.repository.LessonRepository;
 import com.chemlab.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -19,12 +24,18 @@ public class UserManagementService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final ClassRoomRepository classRoomRepository;
+    private final LessonRepository lessonRepository;
+    private final ClassScheduleRepository classScheduleRepository;
 
     public UserManagementService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                                 ClassRoomRepository classRoomRepository) {
+                                 ClassRoomRepository classRoomRepository,
+                                 LessonRepository lessonRepository,
+                                 ClassScheduleRepository classScheduleRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.classRoomRepository = classRoomRepository;
+        this.lessonRepository = lessonRepository;
+        this.classScheduleRepository = classScheduleRepository;
     }
 
     public List<UserDto> getAllUsers(String name, String email, String role, Long classId) {
@@ -34,8 +45,8 @@ public class UserManagementService {
                 roleEnum = User.Role.valueOf(role.toUpperCase());
             } catch (IllegalArgumentException ignored) {}
         }
-        String nameParam = (name != null && !name.isEmpty()) ? name : null;
-        String emailParam = (email != null && !email.isEmpty()) ? email : null;
+        String nameParam = name != null ? name.trim() : "";
+        String emailParam = email != null ? email.trim() : "";
         return userRepository.searchUsers(nameParam, emailParam, roleEnum, classId)
                 .stream().map(UserDto::fromEntity).collect(Collectors.toList());
     }
@@ -51,12 +62,9 @@ public class UserManagementService {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email already exists");
         }
-        User.Role role = User.Role.STUDENT;
-        if (request.getRole() != null && !request.getRole().isEmpty()) {
-            try {
-                role = User.Role.valueOf(request.getRole().toUpperCase());
-            } catch (IllegalArgumentException ignored) {}
-        }
+        User.Role role = request.getRole() != null && !request.getRole().isEmpty()
+                ? parseRole(request.getRole())
+                : User.Role.STUDENT;
         User user = User.builder()
                 .name(request.getName())
                 .email(request.getEmail())
@@ -82,9 +90,7 @@ public class UserManagementService {
             user.setEmail(request.getEmail());
         }
         if (request.getRole() != null && !request.getRole().isEmpty()) {
-            try {
-                user.setRole(User.Role.valueOf(request.getRole().toUpperCase()));
-            } catch (IllegalArgumentException ignored) {}
+            user.setRole(parseRole(request.getRole()));
         }
         if (request.getPassword() != null && !request.getPassword().isEmpty()) {
             user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
@@ -103,12 +109,31 @@ public class UserManagementService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
         // Go giao vien khoi cac lop truoc, neu khong khoa ngoai class_teachers.teacher_id chan lenh xoa.
         removeFromTeachingClasses(user);
+        // Bai hoc van giu lai, chi bo thong tin nguoi soan / nguoi duyet (lessons.created_by, reviewed_by).
+        for (Lesson lesson : lessonRepository.findByCreatedBy_IdOrReviewedBy_Id(id, id)) {
+            if (lesson.getCreatedBy() != null && lesson.getCreatedBy().getId().equals(id)) lesson.setCreatedBy(null);
+            if (lesson.getReviewedBy() != null && lesson.getReviewedBy().getId().equals(id)) lesson.setReviewedBy(null);
+        }
         userRepository.delete(user);
     }
 
+    /** Go giao vien khoi cac lop va khoi cac tiet trong thoi khoa bieu (class_schedules.teacher_id). */
     private void removeFromTeachingClasses(User user) {
         for (ClassRoom classRoom : classRoomRepository.findByTeachers_IdOrderByNameAsc(user.getId())) {
             classRoom.getTeachers().removeIf(t -> t.getId().equals(user.getId()));
+        }
+        for (ClassSchedule slot : classScheduleRepository.findByTeacher_Id(user.getId())) {
+            slot.setTeacher(null);
+        }
+    }
+
+    /** Vai tro hop le: STUDENT, TEACHER, ADMIN, CHECKER (khong phan biet hoa thuong). */
+    private User.Role parseRole(String role) {
+        try {
+            return User.Role.valueOf(role.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Vai tro khong hop le: " + role + " (chi nhan "
+                    + String.join(", ", Arrays.stream(User.Role.values()).map(Enum::name).toList()) + ")");
         }
     }
 

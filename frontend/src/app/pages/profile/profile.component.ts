@@ -105,6 +105,7 @@ import { User, UpdateProfileRequest } from '../../models/models';
     .role-student { background: #d4e9e2; color: #006241; }
     .role-teacher { background: #d4e9e2; color: #006241; }
     .role-admin { background: #faf6ee; color: #a07c3e; }
+    .role-checker { background: #e8eaf6; color: #3949ab; }
     .xp-info { display: flex; gap: 16px; }
     .xp-item { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: rgba(0,0,0,0.70); letter-spacing: -0.01em; }
     .xp-item mat-icon { font-size: 16px; width: 16px; height: 16px; color: #cba258; }

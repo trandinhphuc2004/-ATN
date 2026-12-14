@@ -1,0 +1,32 @@
+# Image cho Render: build Angular roi dong goi vao Spring Boot (1 service duy nhat, cung domain).
+# Docker compose local KHONG dung file nay (dung backend/Dockerfile va frontend/Dockerfile).
+
+# ---------- 1. Build frontend ----------
+FROM node:20-alpine AS frontend
+WORKDIR /fe
+ENV NG_CLI_ANALYTICS=false
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+# Goi API cung domain (/api) thay vi http://localhost:8888/api
+RUN cp src/environments/environment.prod.ts src/environments/environment.ts \
+ && npx ng build --configuration production
+
+# ---------- 2. Build backend (kem giao dien trong static/) ----------
+FROM maven:3.9-eclipse-temurin-17 AS backend
+WORKDIR /be
+COPY backend/pom.xml .
+RUN mvn -B -q dependency:go-offline
+COPY backend/src ./src
+COPY --from=frontend /fe/dist/chemlab-frontend/browser/ ./src/main/resources/static/
+RUN mvn -B -q package -DskipTests
+
+# ---------- 3. Run ----------
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY --from=backend /be/target/chemlab-backend-*.jar app.jar
+ENV SPRING_PROFILES_ACTIVE=render
+# Goi free 512 MB RAM / 0.1 CPU: gioi han heap, GC nhe, chi dung trinh bien dich C1 de khoi dong nhanh hon
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=48m"
+EXPOSE 8888
+ENTRYPOINT ["java", "-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8", "-Duser.timezone=Asia/Ho_Chi_Minh", "-jar", "app.jar"]

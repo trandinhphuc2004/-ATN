@@ -245,11 +245,15 @@ export class LoginComponent {
     });
   }
 
-  /** Chi chap nhan duong dan noi bo (bat dau bang "/", khong phai "//host") de tranh open redirect. */
+  /**
+   * Chi chap nhan duong dan noi bo (bat dau bang "/", khong phai "//host") de tranh open redirect.
+   * Khong co returnUrl: kiem duyet vien vao thang trang kiem duyet bai hoc, vai tro khac ve trang chu.
+   */
   private safeReturnUrl(): string {
     const url = this.route.snapshot.queryParamMap.get('returnUrl');
-    return url && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/login')
-      ? url
-      : '/home';
+    if (url && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/login')) {
+      return url;
+    }
+    return this.authService.getCurrentUser()?.role === 'CHECKER' ? '/lesson-review' : '/home';
   }
 }

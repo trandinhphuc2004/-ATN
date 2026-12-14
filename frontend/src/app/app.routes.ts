@@ -117,6 +117,20 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/profile/profile.component').then(m => m.ProfileComponent),
     canActivate: [authGuard]
   },
+  // Kiem duyet bai hoc: chi kiem duyet vien va quan tri vien
+  {
+    path: 'lesson-review',
+    loadComponent: () => import('./pages/lesson-review/lesson-review.component').then(m => m.LessonReviewComponent),
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['CHECKER', 'ADMIN'] }
+  },
+  // Thoi khoa bieu: moi vai tro tru kiem duyet vien (hoc sinh chi xem lop minh)
+  {
+    path: 'schedule',
+    loadComponent: () => import('./pages/schedule/schedule.component').then(m => m.ScheduleComponent),
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['STUDENT', 'TEACHER', 'ADMIN'] }
+  },
   {
     path: 'admin/users',
     loadComponent: () => import('./pages/admin-users/admin-users.component').then(m => m.AdminUsersComponent),

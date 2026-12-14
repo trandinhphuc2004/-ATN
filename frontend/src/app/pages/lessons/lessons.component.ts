@@ -35,6 +35,10 @@ import { Lesson, Molecule, CreateLessonRequest } from '../../models/models';
         }
       }
 
+      @if (infoMsg) {
+        <div class="ok-msg"><mat-icon>hourglass_top</mat-icon> {{ infoMsg }}</div>
+      }
+
       <div class="search-bar">
         <mat-icon class="search-icon">search</mat-icon>
         <input class="search-input" [placeholder]="'LESSONS.SEARCH_PLACEHOLDER' | translate" [(ngModel)]="searchTitle" (input)="onSearch()" />
@@ -59,6 +63,21 @@ import { Lesson, Molecule, CreateLessonRequest } from '../../models/models';
               </div>
               <h3>{{ lesson.title }}</h3>
               <span class="topic-badge">{{ lesson.topic }}</span>
+              <!-- Giao vien / quan tri vien / kiem duyet vien thay trang thai kiem duyet;
+                   hoc sinh chi nhan bai da duyet nen khong can hien -->
+              @if (showStatus) {
+                <div class="status-row">
+                  <span class="status-badge" [class]="'status-' + (lesson.status || 'APPROVED').toLowerCase()">
+                    {{ ('LESSONS.STATUS_' + (lesson.status || 'APPROVED')) | translate }}
+                  </span>
+                  @if (lesson.createdByName) {
+                    <span class="author">{{ 'LESSONS.CREATED_BY' | translate:{ name: lesson.createdByName } }}</span>
+                  }
+                </div>
+                @if (lesson.status === 'REJECTED' && lesson.reviewNote) {
+                  <div class="reject-note"><strong>{{ 'LESSONS.REJECT_REASON' | translate }}:</strong> {{ lesson.reviewNote }}</div>
+                }
+              }
               @if (lesson.molecule) {
                 <p class="molecule-ref"><mat-icon>view_in_ar</mat-icon> {{ lesson.molecule.name }} ({{ lesson.molecule.formula }})</p>
               }
@@ -105,6 +124,12 @@ import { Lesson, Molecule, CreateLessonRequest } from '../../models/models';
               </select>
             </div>
             <div class="form-group"><label>{{ 'LESSONS.LABEL_CONTENT' | translate }}</label><textarea [(ngModel)]="form.content" rows="5" [placeholder]="'LESSONS.PH_CONTENT' | translate"></textarea></div>
+            @if (editingReviewNote) {
+              <div class="reject-note"><strong>{{ 'LESSONS.REJECT_REASON' | translate }}:</strong> {{ editingReviewNote }}</div>
+            }
+            @if (editingId) {
+              <p class="form-hint"><mat-icon>info</mat-icon> {{ 'LESSONS.RESUBMIT_HINT' | translate }}</p>
+            }
             @if (errorMsg) { <div class="error-msg">{{ errorMsg }}</div> }
             <div class="modal-actions">
               <button class="btn-outline" (click)="closeModal()">{{ 'COMMON.CANCEL' | translate }}</button>
@@ -194,6 +219,18 @@ import { Lesson, Molecule, CreateLessonRequest } from '../../models/models';
     .btn-danger:active { transform: scale(0.95); }
     .btn-danger:disabled { opacity: 0.50; cursor: not-allowed; }
     .error-msg { color: #c82014; font-size: 13px; margin-bottom: 8px; }
+    .status-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .status-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 50px; text-transform: uppercase; letter-spacing: 0.02em; }
+    .status-pending { background: #faf6ee; color: #a07c3e; }
+    .status-approved { background: #d4e9e2; color: #006241; }
+    .status-rejected { background: rgba(200,32,20,0.08); color: #c82014; }
+    .author { font-size: 12px; color: rgba(0,0,0,0.50); }
+    .reject-note { font-size: 13px; color: #c82014; background: rgba(200,32,20,0.06); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; white-space: pre-line; }
+    .reject-note strong { font-weight: 700; }
+    .form-hint { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: rgba(0,0,0,0.58); margin: 0 0 8px; }
+    .form-hint mat-icon { font-size: 16px; width: 16px; height: 16px; color: #a07c3e; flex-shrink: 0; }
+    .ok-msg { display: flex; align-items: center; gap: 8px; margin: -8px 0 16px; padding: 10px 14px; border-radius: 9px; background: #faf6ee; color: #a07c3e; font-size: 14px; font-weight: 600; }
+    .ok-msg mat-icon { font-size: 18px; width: 18px; height: 18px; }
     @media (max-width: 640px) { .lesson-grid { grid-template-columns: 1fr; } .page-wrapper { padding: 24px 16px 40px; } }
   `]
 })
@@ -210,6 +247,8 @@ export class LessonsComponent implements OnInit {
   deleteError = '';
   selectedDiff = '';
   searchTitle = '';
+  infoMsg = '';
+  editingReviewNote: string | null = null;
   form: any = { title: '', topic: '', difficulty: 'EASY', content: '', moleculeId: null };
 
   get currentUser() {
@@ -218,6 +257,11 @@ export class LessonsComponent implements OnInit {
 
   get isStudent(): boolean {
     return this.currentUser?.role === 'STUDENT';
+  }
+
+  /** Moi vai tro tru hoc sinh thay trang thai kiem duyet cua bai hoc. */
+  get showStatus(): boolean {
+    return !!this.currentUser && !this.isStudent;
   }
 
   get isAdminOrTeacher(): boolean {
@@ -270,6 +314,7 @@ export class LessonsComponent implements OnInit {
 
   openCreate(): void {
     this.editingId = null;
+    this.editingReviewNote = null;
     this.form = { title: '', topic: '', difficulty: 'EASY', content: '', moleculeId: null };
     this.errorMsg = '';
     this.showModal = true;
@@ -277,6 +322,7 @@ export class LessonsComponent implements OnInit {
 
   openEdit(l: Lesson): void {
     this.editingId = l.id;
+    this.editingReviewNote = l.status === 'REJECTED' ? (l.reviewNote ?? null) : null;
     this.form = { title: l.title, topic: l.topic, difficulty: l.difficulty, content: l.content || '', moleculeId: l.molecule?.id || null };
     this.errorMsg = '';
     this.showModal = true;
@@ -291,8 +337,14 @@ export class LessonsComponent implements OnInit {
     const req: CreateLessonRequest = { title: this.form.title, topic: this.form.topic, difficulty: this.form.difficulty, content: this.form.content, moleculeId: this.form.moleculeId || undefined };
     const obs = this.editingId ? this.lessonService.update(this.editingId, req) : this.lessonService.create(req);
     obs.subscribe({
-      next: () => { this.saving = false; this.closeModal(); this.load(); },
-      error: (e) => { this.saving = false; this.errorMsg = e?.error?.message || 'Failed to save'; }
+      // Tao moi / sua deu dua bai hoc ve trang thai cho duyet
+      next: () => {
+        this.saving = false;
+        this.closeModal();
+        this.infoMsg = this.translate.instant('LESSONS.SUBMITTED_FOR_REVIEW');
+        this.load();
+      },
+      error: (e) => { this.saving = false; this.errorMsg = e?.error?.error || e?.error?.message || 'Failed to save'; }
     });
   }
 

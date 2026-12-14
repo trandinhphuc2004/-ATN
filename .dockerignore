@@ -1,0 +1,8 @@
+# Context build cua Dockerfile.render (thu muc goc): chi can backend/ va frontend/
+*
+!backend/pom.xml
+!backend/src/
+!frontend/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/

@@ -20,17 +20,20 @@ public class ClassRoomService {
     private final UserRepository userRepository;
     private final LessonRepository lessonRepository;
     private final ExamRepository examRepository;
+    private final ClassScheduleRepository classScheduleRepository;
     private final ClassAccessService classAccessService;
 
     public ClassRoomService(ClassRoomRepository classRoomRepository,
                             UserRepository userRepository,
                             LessonRepository lessonRepository,
                             ExamRepository examRepository,
+                            ClassScheduleRepository classScheduleRepository,
                             ClassAccessService classAccessService) {
         this.classRoomRepository = classRoomRepository;
         this.userRepository = userRepository;
         this.lessonRepository = lessonRepository;
         this.examRepository = examRepository;
+        this.classScheduleRepository = classScheduleRepository;
         this.classAccessService = classAccessService;
     }
 
@@ -83,13 +86,17 @@ public class ClassRoomService {
         return toSummary(classRoomRepository.save(classRoom));
     }
 
-    /** Xoa lop: hoc sinh cua lop tro thanh "chua xep lop", cac lien ket gan khac bi go theo. */
+    /**
+     * Xoa lop: hoc sinh cua lop tro thanh "chua xep lop", cac lien ket gan khac bi go theo,
+     * thoi khoa bieu cua lop bi xoa (khoa ngoai class_schedules.class_id se chan lenh xoa lop).
+     */
     @Transactional
     public void deleteClass(Long id) {
         ClassRoom classRoom = findClass(id);
         for (User student : userRepository.findByClassRoom_IdOrderByNameAsc(id)) {
             student.setClassRoom(null);
         }
+        classScheduleRepository.deleteAll(classScheduleRepository.findByClassRoom_Id(id));
         classRoom.getTeachers().clear();
         classRoom.getLessons().clear();
         classRoom.getExams().clear();
@@ -119,6 +126,11 @@ public class ClassRoomService {
         List<User> teachers = findUsers(new HashSet<>(teacherIds), User.Role.TEACHER, "giao vien");
         classRoom.getTeachers().clear();
         classRoom.getTeachers().addAll(teachers);
+        // Giao vien bi go khoi lop thi cung bi go khoi cac tiet cua lop trong thoi khoa bieu.
+        Set<Long> kept = new HashSet<>(teacherIds);
+        for (ClassSchedule slot : classScheduleRepository.findByClassRoom_Id(id)) {
+            if (slot.getTeacher() != null && !kept.contains(slot.getTeacher().getId())) slot.setTeacher(null);
+        }
         return toDetail(classRoom);
     }
 
@@ -130,8 +142,23 @@ public class ClassRoomService {
         if (lessons.size() != wanted.size()) {
             throw new IllegalArgumentException("Co bai hoc khong ton tai trong danh sach gan vao lop");
         }
+        // Chi gan moi bai hoc DA DUYET. Bai da gan tu truoc roi bi sua lai (dang cho duyet lai)
+        // van duoc giu trong lop nhung hoc sinh khong thay cho den khi duoc duyet lai.
+        Set<Long> alreadyAssigned = new HashSet<>();
+        classRoom.getLessons().forEach(l -> alreadyAssigned.add(l.getId()));
+        for (Lesson lesson : lessons) {
+            if (!lesson.isApproved() && !alreadyAssigned.contains(lesson.getId())) {
+                throw new IllegalArgumentException("Bai hoc \"" + lesson.getTitle() + "\" "
+                        + (lesson.getStatus() == Lesson.Status.REJECTED ? "da bi tu choi" : "chua duoc kiem duyet")
+                        + " nen khong the gan vao lop. Chi gan duoc bai hoc da duyet.");
+            }
+        }
         classRoom.getLessons().clear();
         classRoom.getLessons().addAll(lessons);
+        // Bai hoc bi go khoi lop thi cung bi go khoi cac tiet cua lop trong thoi khoa bieu.
+        for (ClassSchedule slot : classScheduleRepository.findByClassRoom_Id(id)) {
+            if (slot.getLesson() != null && !wanted.contains(slot.getLesson().getId())) slot.setLesson(null);
+        }
         return toDetail(classRoom);
     }
 

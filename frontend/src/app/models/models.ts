@@ -50,6 +50,9 @@ export interface Bond {
   order: number;
 }
 
+/** Trang thai kiem duyet bai hoc: hoc sinh chi thay bai APPROVED. */
+export type LessonStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface Lesson {
   id: number;
   title: string;
@@ -57,6 +60,13 @@ export interface Lesson {
   topic: string;
   difficulty: string;
   molecule?: Molecule;
+  status?: LessonStatus;
+  createdById?: number | null;
+  createdByName?: string | null;
+  reviewedByName?: string | null;
+  reviewNote?: string | null;   // Ly do tu choi
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
 }
 
 export interface Question {
@@ -347,6 +357,7 @@ export interface ClassLessonItem {
   title: string;
   topic: string;
   difficulty: string;
+  status?: LessonStatus;
 }
 
 export interface ClassExamItem {
@@ -415,4 +426,43 @@ export interface CreateQuestionRequest {
   topic?: string;
   difficulty?: string;
   explanation?: string;
+}
+
+// === Thoi khoa bieu ===
+export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/** Mot tiet trong thoi khoa bieu hang tuan cua lop (gio dang "HH:mm"). */
+export interface ClassSchedule {
+  id: number;
+  classId: number;
+  className: string;
+  dayOfWeek: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  title: string;
+  lessonId?: number | null;
+  lessonTitle?: string | null;
+  teacherId?: number | null;
+  teacherName?: string | null;
+  room?: string | null;
+  note?: string | null;
+}
+
+export interface ClassScheduleRequest {
+  dayOfWeek: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  title: string;
+  lessonId?: number | null;
+  teacherId?: number | null;
+  room?: string | null;
+  note?: string | null;
+}
+
+/** Lua chon cho form them tiet: bai hoc da duyet cua lop, giao vien cua lop. */
+export interface ScheduleOptions {
+  classId: number;
+  className: string;
+  lessons: ClassLessonItem[];
+  teachers: ClassMember[];
 }
